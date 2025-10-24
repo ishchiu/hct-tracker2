@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HCT API 測試</title>
+    <style>
+        body {
+            font-family: 'Microsoft JhengHei', sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-box {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+        input {
+            width: 100%;
+            padding: 10px;
+            margin: 10px 0;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+        button {
+            background: #9B59B6;
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-top: 10px;
+        }
+        button:hover {
+            background: #8E44AD;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f9f9f9;
+            border-left: 4px solid #9B59B6;
+            border-radius: 5px;
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 14px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .success {
+            border-left-color: #27AE60;
+            background: #E8F8F5;
+        }
+        .error {
+            border-left-color: #E74C3C;
+            background: #FADBD8;
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+</head>
+<body>
+    <div class="test-box">
+        <h1>🧪 HCT API 測試工具</h1>
+
+        <label>輸入貨號（多筆請用逗號分隔）：</label>
+        <input type="text" id="trackingNumbers" placeholder="例如：6709244651,6706880246" value="6709244651,6706880246">
+
+        <button onclick="testAPI()" id="testBtn">🚀 測試查詢</button>
+
+        <div id="result"></div>
+    </div>
+
+    <script>
+        const HCT_API = {
+            endpoint: 'http://localhost:3000',
+            v: '314FABD52C024B800AE5F0D2B1AC4FF1',
+            iv: 'PEBQNLTU'
+        };
+
+        function generateDESKey() {
+            const today = new Date();
+            const keyDate = new Date(today);
+            keyDate.setDate(keyDate.getDate() - 218);
+
+            const year = keyDate.getFullYear();
+            const month = String(keyDate.getMonth() + 1).padStart(2, '0');
+            const day = String(keyDate.getDate()).padStart(2, '0');
+            return `${year}${month}${day}`;
+        }
+
+        function encryptDES(text) {
+            try {
+                const keyString = generateDESKey();
+                const key = CryptoJS.enc.Utf8.parse(keyString);
+                const iv = CryptoJS.enc.Utf8.parse(HCT_API.iv);
+
+                const encrypted = CryptoJS.DES.encrypt(text, key, {
+                    iv: iv,
+                    mode: CryptoJS.mode.CBC,
+                    padding: CryptoJS.pad.Pkcs7
+                });
+
+                return encrypted.toString();
+            } catch (error) {
+                console.error('加密失敗:', error);
+                return null;
+            }
+        }
+
+        function decryptDES(encryptedText) {
+            try {
+                const keyString = generateDESKey();
+                const key = CryptoJS.enc.Utf8.parse(keyString);
+                const iv = CryptoJS.enc.Utf8.parse(HCT_API.iv);
+
+                const decrypted = CryptoJS.DES.decrypt(encryptedText, key, {
+                    iv: iv,
+                    mode: CryptoJS.mode.CBC,
+                    padding: CryptoJS.pad.Pkcs7
+                });
+
+                return decrypted.toString(CryptoJS.enc.Utf8);
+            } catch (error) {
+                console.error('解密失敗:', error);
+                return null;
+            }
+        }
+
+        function buildQueryXML(trackingNumbers) {
+            let xml = '<?xml version="1.0" encoding="utf-8"?>\n<qrylist>\n';
+            trackingNumbers.forEach(number => {
+                xml += `<order orderid="${number}"></order>\n`;
+            });
+            xml += '</qrylist>';
+            return xml;
+        }
+
+        async function testAPI() {
+            const btn = document.getElementById('testBtn');
+            const resultDiv = document.getElementById('result');
+            const input = document.getElementById('trackingNumbers').value.trim();
+
+            if (!input) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = '❌ 請輸入貨號';
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = '⏳ 查詢中...';
+            resultDiv.textContent = '';
+
+            try {
+                // 解析貨號
+                const trackingNumbers = input.split(',').map(n => n.trim()).filter(n => n);
+
+                resultDiv.className = 'result';
+                resultDiv.textContent = '📋 步驟 1: 建立查詢 XML...\n';
+
+                const queryXML = buildQueryXML(trackingNumbers);
+                resultDiv.textContent += `✓ XML 內容:\n${queryXML}\n\n`;
+
+                resultDiv.textContent += '🔐 步驟 2: DES CBC 加密...\n';
+                const encryptedXML = encryptDES(queryXML);
+
+                if (!encryptedXML) {
+                    throw new Error('加密失敗');
+                }
+
+                resultDiv.textContent += `✓ 加密結果: ${encryptedXML.substring(0, 50)}...\n\n`;
+
+                resultDiv.textContent += '📡 步驟 3: 發送請求到代理伺服器...\n';
+                const encodedXML = encodeURIComponent(encryptedXML);
+                const queryURL = `${HCT_API.endpoint}?no=${encodedXML}&v=${HCT_API.v}`;
+
+                const response = await fetch(queryURL, {
+                    method: 'GET'
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP 錯誤: ${response.status}`);
+                }
+
+                resultDiv.textContent += `✓ HTTP 狀態: ${response.status}\n\n`;
+
+                const encryptedResponse = await response.text();
+
+                resultDiv.textContent += '📦 步驟 4: 收到加密回應\n';
+                resultDiv.textContent += `✓ 加密內容: ${encryptedResponse.substring(0, 80)}...\n\n`;
+
+                resultDiv.textContent += '🔓 步驟 5: 解密 HCT API 回應...\n';
+                const xmlText = decryptDES(encryptedResponse);
+
+                if (!xmlText) {
+                    throw new Error('解密失敗');
+                }
+
+                resultDiv.textContent += '✅ 解密成功！完整 XML 內容：\n';
+                resultDiv.textContent += '━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n';
+                resultDiv.textContent += xmlText;
+
+                resultDiv.className = 'result success';
+
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = `❌ 測試失敗: ${error.message}\n\n`;
+                resultDiv.textContent += '可能原因：\n';
+                resultDiv.textContent += '1. 代理伺服器未啟動（請執行: node proxy-server.js）\n';
+                resultDiv.textContent += '2. 網路連線問題\n';
+                resultDiv.textContent += '3. HCT API 服務暫時無法使用\n';
+                console.error('測試錯誤:', error);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '🚀 測試查詢';
+            }
+        }
+    </script>
+</body>
+</html>

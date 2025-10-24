@@ -332,6 +332,39 @@
             background: #7F8C8D;
         }
 
+        .btn-batch-update {
+            background: #9B59B6;
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin: 20px auto;
+        }
+
+        .btn-batch-update:hover {
+            background: #8E44AD;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(155, 89, 182, 0.3);
+        }
+
+        .btn-batch-update:disabled {
+            background: #BDC3C7;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .batch-update-section {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
         .progress-container {
             margin-top: 20px;
             text-align: center;
@@ -413,6 +446,13 @@
             <input type="file" id="fileInput" accept="image/*" multiple>
         </div>
 
+        <div class="batch-update-section" id="batchUpdateSection" style="display: none;">
+            <button class="btn-batch-update" id="batchUpdateBtn" onclick="batchUpdateStatus()">
+                <span>🔄</span>
+                <span>批次更新貨態</span>
+            </button>
+        </div>
+
         <div class="error-message" id="errorMessage"></div>
 
         <div class="loading" id="loading">
@@ -429,6 +469,7 @@
     </div>
 
     <script src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
     <script>
         const uploadArea = document.getElementById('uploadArea');
         const fileInput = document.getElementById('fileInput');
@@ -1392,6 +1433,387 @@
             // 包含右側欄位關鍵字
             return rightColumnKeywords.some(k => line.includes(k));
         }
+
+        // ========================================
+        // HCT API 批次貨態查詢功能
+        // ========================================
+
+        // HCT API 設定
+        const HCT_API = {
+            endpoint: 'http://localhost:3000',  // 使用本地代理伺服器
+            v: '314FABD52C024B800AE5F0D2B1AC4FF1',
+            iv: 'PEBQNLTU'
+        };
+
+        // 產生 DES 金鑰
+        function generateDESKey() {
+            // 產生金鑰：今天日期減 218 天，格式 yyyyMMdd
+            const today = new Date();
+            const keyDate = new Date(today);
+            keyDate.setDate(keyDate.getDate() - 218);
+
+            const year = keyDate.getFullYear();
+            const month = String(keyDate.getMonth() + 1).padStart(2, '0');
+            const day = String(keyDate.getDate()).padStart(2, '0');
+            const keyString = `${year}${month}${day}`;
+
+            return keyString;
+        }
+
+        // DES CBC 加密函數
+        function encryptDES(text) {
+            try {
+                console.log('開始 DES 加密...');
+                console.log('原始文字:', text);
+
+                const keyString = generateDESKey();
+                console.log('金鑰日期:', keyString);
+
+                // 轉換為 CryptoJS 格式
+                const key = CryptoJS.enc.Utf8.parse(keyString);
+                const iv = CryptoJS.enc.Utf8.parse(HCT_API.iv);
+
+                // DES CBC 加密
+                const encrypted = CryptoJS.DES.encrypt(text, key, {
+                    iv: iv,
+                    mode: CryptoJS.mode.CBC,
+                    padding: CryptoJS.pad.Pkcs7
+                });
+
+                // 轉換為 Base64
+                const base64 = encrypted.toString();
+                console.log('加密結果 (Base64):', base64);
+
+                return base64;
+            } catch (error) {
+                console.error('DES 加密失敗:', error);
+                return null;
+            }
+        }
+
+        // DES CBC 解密函數
+        function decryptDES(encryptedText) {
+            try {
+                console.log('開始 DES 解密...');
+                console.log('加密文字 (Base64):', encryptedText.substring(0, 100) + '...');
+
+                const keyString = generateDESKey();
+                console.log('使用金鑰:', keyString);
+
+                // 轉換為 CryptoJS 格式
+                const key = CryptoJS.enc.Utf8.parse(keyString);
+                const iv = CryptoJS.enc.Utf8.parse(HCT_API.iv);
+
+                // DES CBC 解密
+                const decrypted = CryptoJS.DES.decrypt(encryptedText, key, {
+                    iv: iv,
+                    mode: CryptoJS.mode.CBC,
+                    padding: CryptoJS.pad.Pkcs7
+                });
+
+                // 轉換為 UTF-8 字串
+                const plainText = decrypted.toString(CryptoJS.enc.Utf8);
+                console.log('解密結果:', plainText.substring(0, 200) + '...');
+
+                return plainText;
+            } catch (error) {
+                console.error('DES 解密失敗:', error);
+                return null;
+            }
+        }
+
+        // 建立 XML 查詢字串
+        function buildQueryXML(trackingNumbers) {
+            let xml = '<?xml version="1.0" encoding="utf-8"?>\n<qrylist>\n';
+
+            trackingNumbers.forEach(number => {
+                xml += `<order orderid="${number}"></order>\n`;
+            });
+
+            xml += '</qrylist>';
+
+            console.log('查詢 XML:', xml);
+            return xml;
+        }
+
+        // 解析 XML 回應
+        function parseXMLResponse(xmlText) {
+            try {
+                console.log('開始解析 XML...');
+                const parser = new DOMParser();
+                const xmlDoc = parser.parseFromString(xmlText, 'text/xml');
+
+                // 檢查是否有解析錯誤
+                const parserError = xmlDoc.getElementsByTagName('parsererror');
+                if (parserError.length > 0) {
+                    console.error('XML 解析錯誤:', parserError[0].textContent);
+                    return [];
+                }
+
+                const results = [];
+                const orders = xmlDoc.getElementsByTagName('orders');
+
+                console.log(`找到 ${orders.length} 個貨號的資料`);
+
+                for (let i = 0; i < orders.length; i++) {
+                    const ordersNode = orders[i];
+                    const orderId = ordersNode.getAttribute('ordersid');
+
+                    const orderNodes = ordersNode.getElementsByTagName('order');
+                    console.log(`貨號 ${orderId}: 共 ${orderNodes.length} 筆記錄`);
+
+                    if (orderNodes.length > 0) {
+                        // 找出最新的狀態記錄
+                        // 方法1: 取最後一筆（通常是最新）
+                        // 方法2: 如果有 wrktime 屬性，比較時間
+
+                        let latestOrder = orderNodes[0];
+                        let latestTime = null;
+
+                        // 嘗試根據時間戳找最新記錄
+                        for (let j = 0; j < orderNodes.length; j++) {
+                            const order = orderNodes[j];
+                            const wrktime = order.getAttribute('wrktime');
+
+                            if (wrktime) {
+                                const orderTime = new Date(wrktime);
+                                if (!latestTime || orderTime > latestTime) {
+                                    latestTime = orderTime;
+                                    latestOrder = order;
+                                }
+                            } else {
+                                // 如果沒有時間戳，就取最後一筆
+                                latestOrder = order;
+                            }
+                        }
+
+                        // 如果沒找到有時間戳的，就用最後一筆
+                        if (!latestTime) {
+                            latestOrder = orderNodes[orderNodes.length - 1];
+                        }
+
+                        const statusCode = latestOrder.getAttribute('status_code');
+                        const status = latestOrder.getAttribute('status');
+                        const wrktime = latestOrder.getAttribute('wrktime');
+                        const category = latestOrder.getAttribute('category');
+
+                        console.log(`  ✓ 最新狀態: ${status} (${statusCode})`);
+                        if (wrktime) {
+                            console.log(`    時間: ${wrktime}`);
+                        }
+                        if (category) {
+                            console.log(`    類別: ${category}`);
+                        }
+
+                        results.push({
+                            trackingNumber: orderId,
+                            statusCode: statusCode,
+                            statusText: status,
+                            wrktime: wrktime,
+                            category: category
+                        });
+                    } else {
+                        console.log(`  ⚠ 貨號 ${orderId}: 無狀態記錄`);
+                    }
+                }
+
+                console.log(`解析完成，共 ${results.length} 筆結果`);
+                return results;
+            } catch (error) {
+                console.error('XML 解析失敗:', error);
+                return [];
+            }
+        }
+
+        // 狀態碼對應
+        function mapStatusCode(statusCode) {
+            if (!statusCode) return '-';
+
+            console.log(`對應狀態碼: ${statusCode}`);
+
+            // A01-A06: 已集貨
+            if (statusCode.startsWith('A0')) {
+                console.log('  → 已集貨');
+                return '已集貨';
+            }
+            // R01-R13: 轉運中
+            else if (statusCode.startsWith('R0') || statusCode.startsWith('R1')) {
+                console.log('  → 轉運中');
+                return '轉運中';
+            }
+            // O01-O05: 配送中
+            else if (statusCode.startsWith('O0')) {
+                console.log('  → 配送中');
+                return '配送中';
+            }
+            // H01, C01: 順利送達（H01=簽收, C01=正常配交）
+            else if (statusCode === 'H01' || statusCode === 'C01') {
+                console.log('  → 順利送達');
+                return '順利送達';
+            }
+
+            console.log(`  ⚠ 未知狀態碼: ${statusCode}，不更新`);
+            return '-';
+        }
+
+        // 批次更新貨態主函數
+        async function batchUpdateStatus() {
+            console.log('\n========================================');
+            console.log('開始批次更新貨態');
+            console.log('========================================\n');
+
+            const btn = document.getElementById('batchUpdateBtn');
+            const originalText = btn.innerHTML;
+
+            try {
+                // 禁用按鈕
+                btn.disabled = true;
+                btn.innerHTML = '<span>⏳</span><span>查詢中...</span>';
+
+                // 收集所有貨號
+                const cards = document.querySelectorAll('.result-card');
+                const trackingNumbers = [];
+
+                cards.forEach(card => {
+                    const trackingElement = card.querySelector('.value[data-field="trackingNumber"]');
+                    if (trackingElement) {
+                        const number = trackingElement.textContent.trim();
+                        if (number !== '-' && number.length === 10) {
+                            trackingNumbers.push(number);
+                        }
+                    }
+                });
+
+                console.log('找到', trackingNumbers.length, '個有效貨號');
+
+                if (trackingNumbers.length === 0) {
+                    alert('沒有可查詢的貨號');
+                    return;
+                }
+
+                // 建立 XML 查詢
+                const queryXML = buildQueryXML(trackingNumbers);
+
+                // DES 加密
+                const encryptedXML = encryptDES(queryXML);
+                if (!encryptedXML) {
+                    throw new Error('加密失敗');
+                }
+
+                // URL 編碼
+                const encodedXML = encodeURIComponent(encryptedXML);
+
+                // 建立查詢 URL
+                const queryURL = `${HCT_API.endpoint}?no=${encodedXML}&v=${HCT_API.v}`;
+
+                console.log('查詢 URL:', queryURL);
+
+                // 發送請求
+                btn.innerHTML = '<span>📡</span><span>連線中...</span>';
+                const response = await fetch(queryURL, {
+                    method: 'GET'
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP 錯誤: ${response.status}`);
+                }
+
+                const encryptedResponse = await response.text();
+                console.log('收到加密回應:', encryptedResponse.substring(0, 100) + '...');
+
+                // 解密回應
+                btn.innerHTML = '<span>🔓</span><span>解密中...</span>';
+                const xmlText = decryptDES(encryptedResponse);
+
+                if (!xmlText) {
+                    throw new Error('解密失敗');
+                }
+
+                console.log('解密後 XML:', xmlText);
+
+                // 解析回應
+                btn.innerHTML = '<span>🔍</span><span>解析中...</span>';
+                const results = parseXMLResponse(xmlText);
+
+                console.log('解析結果:', results);
+
+                // 更新每張卡片的貨態
+                let updateCount = 0;
+                results.forEach(result => {
+                    const mappedStatus = mapStatusCode(result.statusCode);
+
+                    // 找到對應的卡片
+                    cards.forEach(card => {
+                        const trackingElement = card.querySelector('.value[data-field="trackingNumber"]');
+                        if (trackingElement && trackingElement.textContent.trim() === result.trackingNumber) {
+                            const statusElement = card.querySelector('.value[data-field="status"]');
+                            const selectElement = card.querySelector('select[data-field="status"]');
+
+                            if (statusElement && mappedStatus !== '-') {
+                                statusElement.textContent = mappedStatus;
+                                if (selectElement) {
+                                    selectElement.value = mappedStatus;
+                                }
+
+                                // 更新卡片樣式
+                                updateCardStyle(card);
+                                updateCount++;
+
+                                console.log(`✓ 更新 ${result.trackingNumber}: ${mappedStatus} (${result.statusCode})`);
+                            }
+                        }
+                    });
+                });
+
+                // 儲存到 localStorage
+                saveToLocalStorage();
+
+                console.log('\n========================================');
+                console.log(`✅ 批次更新完成！成功更新 ${updateCount} 筆貨態`);
+                console.log('========================================\n');
+
+                alert(`成功更新 ${updateCount} 筆貨態！`);
+
+            } catch (error) {
+                console.error('批次更新失敗:', error);
+                alert(`更新失敗：${error.message}\n\n可能原因：\n1. 網路連線問題\n2. API 服務暫時無法使用\n3. 加密參數設定錯誤\n\n請稍後再試或聯絡系統管理員。`);
+            } finally {
+                // 恢復按鈕
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+            }
+        }
+
+        // 顯示/隱藏批次更新按鈕
+        function updateBatchButtonVisibility() {
+            const cards = document.querySelectorAll('.result-card');
+            const batchUpdateSection = document.getElementById('batchUpdateSection');
+
+            if (cards.length > 0) {
+                batchUpdateSection.style.display = 'block';
+            } else {
+                batchUpdateSection.style.display = 'none';
+            }
+        }
+
+        // 修改原有的 saveToLocalStorage 函數，加入按鈕顯示更新
+        const originalSaveToLocalStorage = saveToLocalStorage;
+        saveToLocalStorage = function() {
+            originalSaveToLocalStorage();
+            updateBatchButtonVisibility();
+        };
+
+        // 修改原有的 deleteCard 函數，加入按鈕顯示更新
+        const originalDeleteCard = deleteCard;
+        deleteCard = function(cardId) {
+            originalDeleteCard(cardId);
+            updateBatchButtonVisibility();
+        };
+
+        // 頁面載入時檢查是否顯示批次更新按鈕
+        window.addEventListener('DOMContentLoaded', () => {
+            updateBatchButtonVisibility();
+        });
 
     </script>
 </body>
