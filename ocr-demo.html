@@ -204,6 +204,85 @@
             font-style: italic;
         }
 
+        .result-item input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #D4E3DB;
+            border-radius: 6px;
+            font-size: 1.1em;
+            font-family: inherit;
+        }
+
+        .result-item input:focus {
+            outline: none;
+            border-color: #8B9D9B;
+        }
+
+        .result-item.editing .value {
+            display: none;
+        }
+
+        .result-item.editing input {
+            display: block;
+        }
+
+        .result-item:not(.editing) input {
+            display: none;
+        }
+
+        .card-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+            justify-content: flex-end;
+        }
+
+        .btn-edit, .btn-delete, .btn-save, .btn-cancel {
+            padding: 8px 20px;
+            border: none;
+            border-radius: 6px;
+            font-size: 0.9em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+
+        .btn-edit {
+            background: #5A7A65;
+            color: white;
+        }
+
+        .btn-edit:hover {
+            background: #4A6A55;
+        }
+
+        .btn-delete {
+            background: #E74C3C;
+            color: white;
+        }
+
+        .btn-delete:hover {
+            background: #C0392B;
+        }
+
+        .btn-save {
+            background: #27AE60;
+            color: white;
+        }
+
+        .btn-save:hover {
+            background: #229954;
+        }
+
+        .btn-cancel {
+            background: #95A5A6;
+            color: white;
+        }
+
+        .btn-cancel:hover {
+            background: #7F8C8D;
+        }
+
         .progress-container {
             margin-top: 20px;
             text-align: center;
@@ -363,10 +442,12 @@
 
         // 重新上傳
         btnReset.addEventListener('click', () => {
-            resetPage();
+            clearAllResults();
         });
 
-        function resetPage() {
+        let cardCounter = 0; // 用於生成唯一的卡片 ID
+
+        function clearAllResults() {
             resultsContainer.style.display = 'none';
             resultsContainer.innerHTML = '';
             btnReset.style.display = 'none';
@@ -374,6 +455,7 @@
             loading.style.display = 'none';
             progressText.textContent = '';
             fileInput.value = '';
+            cardCounter = 0;
         }
 
         function showError(message) {
@@ -388,8 +470,9 @@
             console.log(`📷 開始處理 ${files.length} 張圖片`);
             console.log('═══════════════════════════════════════\n');
 
-            // 重置頁面
-            resetPage();
+            // 不清空舊資料，只清空錯誤訊息
+            errorMessage.style.display = 'none';
+            fileInput.value = '';
 
             // 顯示載入動畫
             loading.style.display = 'block';
@@ -398,22 +481,24 @@
 
             // 為每個檔案創建結果卡片
             const resultCards = [];
-            files.forEach((file, index) => {
-                const cardId = `result-card-${index}`;
-                const card = createResultCard(file, index + 1, cardId);
+            files.forEach((file) => {
+                const cardId = `result-card-${cardCounter}`;
+                const cardNumber = cardCounter + 1;
+                const card = createResultCard(file, cardNumber, cardId);
                 resultsContainer.appendChild(card);
-                resultCards.push({ cardId, file, index });
+                resultCards.push({ cardId, file, cardNumber });
+                cardCounter++;
             });
 
             // 批次處理所有圖片
             for (let i = 0; i < resultCards.length; i++) {
-                const { cardId, file, index } = resultCards[i];
+                const { cardId, file, cardNumber } = resultCards[i];
                 progressText.textContent = `正在處理第 ${i + 1} / ${files.length} 張圖片...`;
 
                 try {
-                    await processFile(file, cardId, index + 1);
+                    await processFile(file, cardId, cardNumber);
                 } catch (error) {
-                    console.error(`處理第 ${i + 1} 張圖片時發生錯誤:`, error);
+                    console.error(`處理第 ${cardNumber} 張圖片時發生錯誤:`, error);
                     updateCardStatus(cardId, 'error', '識別失敗');
                 }
             }
@@ -443,35 +528,49 @@
                     <div class="result-item">
                         <label>🔢 貨號</label>
                         <div class="value" data-field="trackingNumber">-</div>
+                        <input type="text" data-field="trackingNumber" value="-">
                     </div>
                     <div class="result-item">
                         <label>👤 收件人姓名</label>
                         <div class="value" data-field="recipientName">-</div>
+                        <input type="text" data-field="recipientName" value="-">
                     </div>
                     <div class="result-item">
                         <label>📞 電話</label>
                         <div class="value" data-field="phone">-</div>
+                        <input type="text" data-field="phone" value="-">
                     </div>
                     <div class="result-item">
                         <label>📍 收件地址</label>
                         <div class="value" data-field="address">-</div>
+                        <input type="text" data-field="address" value="-">
                     </div>
                     <div class="result-item">
                         <label>📦 件數</label>
                         <div class="value" data-field="quantity">-</div>
+                        <input type="text" data-field="quantity" value="-">
                     </div>
                     <div class="result-item">
                         <label>📏 尺寸</label>
                         <div class="value" data-field="size">-</div>
+                        <input type="text" data-field="size" value="-">
                     </div>
                     <div class="result-item">
                         <label>💳 付款方式</label>
                         <div class="value" data-field="paymentMethod">-</div>
+                        <input type="text" data-field="paymentMethod" value="-">
                     </div>
                     <div class="result-item">
                         <label>📅 指配日期</label>
                         <div class="value" data-field="assignDate">-</div>
+                        <input type="text" data-field="assignDate" value="-">
                     </div>
+                </div>
+                <div class="card-actions">
+                    <button class="btn-edit" onclick="editCard('${cardId}')">✏️ 編輯</button>
+                    <button class="btn-delete" onclick="deleteCard('${cardId}')">🗑️ 刪除</button>
+                    <button class="btn-save" onclick="saveCard('${cardId}')" style="display: none;">💾 儲存</button>
+                    <button class="btn-cancel" onclick="cancelEdit('${cardId}')" style="display: none;">❌ 取消</button>
                 </div>
             `;
 
@@ -546,18 +645,122 @@
             const fields = ['trackingNumber', 'recipientName', 'phone', 'address', 'quantity', 'size', 'paymentMethod', 'assignDate'];
 
             fields.forEach(field => {
-                const element = card.querySelector(`[data-field="${field}"]`);
-                if (element) {
-                    const value = data[field] || '-';
-                    element.textContent = value;
+                const valueElement = card.querySelector(`.value[data-field="${field}"]`);
+                const inputElement = card.querySelector(`input[data-field="${field}"]`);
 
+                const value = data[field] || '-';
+
+                // 更新顯示值
+                if (valueElement) {
+                    valueElement.textContent = value;
                     if (value === '-') {
-                        element.classList.add('empty');
+                        valueElement.classList.add('empty');
                     } else {
-                        element.classList.remove('empty');
+                        valueElement.classList.remove('empty');
+                    }
+                }
+
+                // 更新輸入框的值
+                if (inputElement) {
+                    inputElement.value = value;
+                }
+            });
+        }
+
+        // 編輯卡片
+        function editCard(cardId) {
+            const card = document.getElementById(cardId);
+            if (!card) return;
+
+            // 將所有 result-item 設為編輯模式
+            card.querySelectorAll('.result-item').forEach(item => {
+                item.classList.add('editing');
+            });
+
+            // 切換按鈕顯示
+            card.querySelector('.btn-edit').style.display = 'none';
+            card.querySelector('.btn-delete').style.display = 'none';
+            card.querySelector('.btn-save').style.display = 'inline-block';
+            card.querySelector('.btn-cancel').style.display = 'inline-block';
+        }
+
+        // 儲存編輯
+        function saveCard(cardId) {
+            const card = document.getElementById(cardId);
+            if (!card) return;
+
+            const fields = ['trackingNumber', 'recipientName', 'phone', 'address', 'quantity', 'size', 'paymentMethod', 'assignDate'];
+
+            // 將輸入框的值更新到顯示區域
+            fields.forEach(field => {
+                const inputElement = card.querySelector(`input[data-field="${field}"]`);
+                const valueElement = card.querySelector(`.value[data-field="${field}"]`);
+
+                if (inputElement && valueElement) {
+                    const newValue = inputElement.value.trim() || '-';
+                    valueElement.textContent = newValue;
+
+                    if (newValue === '-') {
+                        valueElement.classList.add('empty');
+                    } else {
+                        valueElement.classList.remove('empty');
                     }
                 }
             });
+
+            // 退出編輯模式
+            exitEditMode(card);
+        }
+
+        // 取消編輯
+        function cancelEdit(cardId) {
+            const card = document.getElementById(cardId);
+            if (!card) return;
+
+            const fields = ['trackingNumber', 'recipientName', 'phone', 'address', 'quantity', 'size', 'paymentMethod', 'assignDate'];
+
+            // 恢復輸入框的值為顯示區域的值
+            fields.forEach(field => {
+                const inputElement = card.querySelector(`input[data-field="${field}"]`);
+                const valueElement = card.querySelector(`.value[data-field="${field}"]`);
+
+                if (inputElement && valueElement) {
+                    inputElement.value = valueElement.textContent;
+                }
+            });
+
+            // 退出編輯模式
+            exitEditMode(card);
+        }
+
+        // 退出編輯模式的共用函數
+        function exitEditMode(card) {
+            // 移除編輯模式
+            card.querySelectorAll('.result-item').forEach(item => {
+                item.classList.remove('editing');
+            });
+
+            // 切換按鈕顯示
+            card.querySelector('.btn-edit').style.display = 'inline-block';
+            card.querySelector('.btn-delete').style.display = 'inline-block';
+            card.querySelector('.btn-save').style.display = 'none';
+            card.querySelector('.btn-cancel').style.display = 'none';
+        }
+
+        // 刪除卡片
+        function deleteCard(cardId) {
+            if (confirm('確定要刪除這張標籤嗎？')) {
+                const card = document.getElementById(cardId);
+                if (card) {
+                    card.remove();
+
+                    // 如果沒有卡片了，隱藏結果容器
+                    if (resultsContainer.children.length === 0) {
+                        resultsContainer.style.display = 'none';
+                        btnReset.style.display = 'none';
+                    }
+                }
+            }
         }
 
 
