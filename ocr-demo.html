@@ -134,6 +134,36 @@
             color: #5A6C64;
             font-size: 1.3em;
             font-weight: bold;
+            flex: 1;
+        }
+
+        .result-card-title .title-display {
+            display: inline;
+        }
+
+        .result-card-title .title-input {
+            display: none;
+            width: 100%;
+            padding: 5px 10px;
+            border: 1px solid #D4E3DB;
+            border-radius: 6px;
+            font-size: 1em;
+            font-weight: bold;
+            font-family: inherit;
+            color: #5A6C64;
+        }
+
+        .result-card-title .title-input:focus {
+            outline: none;
+            border-color: #8B9D9B;
+        }
+
+        .result-card.editing .result-card-title .title-display {
+            display: none;
+        }
+
+        .result-card.editing .result-card-title .title-input {
+            display: block;
         }
 
         .result-card-status {
@@ -323,23 +353,6 @@
             font-size: 1.1em;
         }
 
-        .btn-reset {
-            display: none;
-            margin: 30px auto 0;
-            padding: 12px 40px;
-            background: #8B9D9B;
-            color: white;
-            border: none;
-            border-radius: 8px;
-            font-size: 1.1em;
-            cursor: pointer;
-            transition: background 0.3s ease;
-        }
-
-        .btn-reset:hover {
-            background: #7A8C8A;
-        }
-
         .error-message {
             display: none;
             background: #FFE5E5;
@@ -394,8 +407,6 @@
         <div class="results-container" id="resultsContainer">
             <!-- 結果卡片會動態插入這裡 -->
         </div>
-
-        <button class="btn-reset" id="btnReset" style="display: none;">🔄 重新上傳</button>
     </div>
 
     <script src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'></script>
@@ -404,7 +415,6 @@
         const fileInput = document.getElementById('fileInput');
         const loading = document.getElementById('loading');
         const resultsContainer = document.getElementById('resultsContainer');
-        const btnReset = document.getElementById('btnReset');
         const errorMessage = document.getElementById('errorMessage');
         const progressText = document.getElementById('progressText');
 
@@ -440,22 +450,126 @@
             }
         });
 
-        // 重新上傳
-        btnReset.addEventListener('click', () => {
-            clearAllResults();
-        });
-
         let cardCounter = 0; // 用於生成唯一的卡片 ID
 
-        function clearAllResults() {
-            resultsContainer.style.display = 'none';
-            resultsContainer.innerHTML = '';
-            btnReset.style.display = 'none';
-            errorMessage.style.display = 'none';
-            loading.style.display = 'none';
-            progressText.textContent = '';
-            fileInput.value = '';
-            cardCounter = 0;
+        // localStorage 相關函數
+        const STORAGE_KEY = 'hct-tracker-labels';
+        const COUNTER_KEY = 'hct-tracker-counter';
+
+        function saveToLocalStorage() {
+            const cards = [];
+            document.querySelectorAll('.result-card').forEach(card => {
+                const cardData = {
+                    id: card.id,
+                    title: card.querySelector('.title-display').textContent.replace('📋 ', ''),
+                    status: card.querySelector('.result-card-status').textContent,
+                    statusClass: card.querySelector('.result-card-status').className,
+                    imageUrl: card.querySelector('.result-preview img').src,
+                    data: {}
+                };
+
+                // 收集所有欄位資料
+                const fields = ['trackingNumber', 'recipientName', 'phone', 'address', 'quantity', 'size', 'paymentMethod', 'assignDate'];
+                fields.forEach(field => {
+                    const valueElement = card.querySelector(`.value[data-field="${field}"]`);
+                    if (valueElement) {
+                        cardData.data[field] = valueElement.textContent;
+                    }
+                });
+
+                cards.push(cardData);
+            });
+
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(cards));
+            localStorage.setItem(COUNTER_KEY, cardCounter.toString());
+        }
+
+        function loadFromLocalStorage() {
+            const savedCards = localStorage.getItem(STORAGE_KEY);
+            const savedCounter = localStorage.getItem(COUNTER_KEY);
+
+            if (savedCounter) {
+                cardCounter = parseInt(savedCounter);
+            }
+
+            if (savedCards) {
+                const cards = JSON.parse(savedCards);
+                if (cards.length > 0) {
+                    resultsContainer.style.display = 'block';
+                    cards.forEach(cardData => {
+                        restoreCard(cardData);
+                    });
+                }
+            }
+        }
+
+        function restoreCard(cardData) {
+            const card = document.createElement('div');
+            card.className = 'result-card';
+            card.id = cardData.id;
+
+            card.innerHTML = `
+                <div class="result-card-header">
+                    <div class="result-card-title">
+                        <span class="title-display">📋 ${cardData.title}</span>
+                        <input type="text" class="title-input" value="${cardData.title}">
+                    </div>
+                    <div class="${cardData.statusClass}">${cardData.status}</div>
+                </div>
+                <div class="result-preview">
+                    <img src="${cardData.imageUrl}" alt="標籤預覽">
+                </div>
+                <div class="result-grid">
+                    <div class="result-item">
+                        <label>🔢 貨號</label>
+                        <div class="value" data-field="trackingNumber">${cardData.data.trackingNumber || '-'}</div>
+                        <input type="text" data-field="trackingNumber" value="${cardData.data.trackingNumber || '-'}">
+                    </div>
+                    <div class="result-item">
+                        <label>👤 收件人姓名</label>
+                        <div class="value" data-field="recipientName">${cardData.data.recipientName || '-'}</div>
+                        <input type="text" data-field="recipientName" value="${cardData.data.recipientName || '-'}">
+                    </div>
+                    <div class="result-item">
+                        <label>📞 電話</label>
+                        <div class="value" data-field="phone">${cardData.data.phone || '-'}</div>
+                        <input type="text" data-field="phone" value="${cardData.data.phone || '-'}">
+                    </div>
+                    <div class="result-item">
+                        <label>📍 收件地址</label>
+                        <div class="value" data-field="address">${cardData.data.address || '-'}</div>
+                        <input type="text" data-field="address" value="${cardData.data.address || '-'}">
+                    </div>
+                    <div class="result-item">
+                        <label>📦 件數</label>
+                        <div class="value" data-field="quantity">${cardData.data.quantity || '-'}</div>
+                        <input type="text" data-field="quantity" value="${cardData.data.quantity || '-'}">
+                    </div>
+                    <div class="result-item">
+                        <label>📏 尺寸</label>
+                        <div class="value" data-field="size">${cardData.data.size || '-'}</div>
+                        <input type="text" data-field="size" value="${cardData.data.size || '-'}">
+                    </div>
+                    <div class="result-item">
+                        <label>💳 付款方式</label>
+                        <div class="value" data-field="paymentMethod">${cardData.data.paymentMethod || '-'}</div>
+                        <input type="text" data-field="paymentMethod" value="${cardData.data.paymentMethod || '-'}">
+                    </div>
+                    <div class="result-item">
+                        <label>📅 指配日期</label>
+                        <div class="value" data-field="assignDate">${cardData.data.assignDate || '-'}</div>
+                        <input type="text" data-field="assignDate" value="${cardData.data.assignDate || '-'}">
+                    </div>
+                </div>
+                <div class="card-actions">
+                    <button class="btn-edit" onclick="editCard('${cardData.id}')">✏️ 編輯</button>
+                    <button class="btn-delete" onclick="deleteCard('${cardData.id}')">🗑️ 刪除</button>
+                    <button class="btn-save" onclick="saveCard('${cardData.id}')" style="display: none;">💾 儲存</button>
+                    <button class="btn-cancel" onclick="cancelEdit('${cardData.id}')" style="display: none;">❌ 取消</button>
+                </div>
+            `;
+
+            resultsContainer.appendChild(card);
         }
 
         function showError(message) {
@@ -463,6 +577,11 @@
             errorMessage.style.display = 'block';
             loading.style.display = 'none';
         }
+
+        // 頁面載入時恢復資料
+        window.addEventListener('DOMContentLoaded', () => {
+            loadFromLocalStorage();
+        });
 
         async function handleFiles(files) {
             console.log('\n\n');
@@ -477,7 +596,6 @@
             // 顯示載入動畫
             loading.style.display = 'block';
             resultsContainer.style.display = 'block';
-            btnReset.style.display = 'block';
 
             // 為每個檔案創建結果卡片
             const resultCards = [];
@@ -509,6 +627,9 @@
             console.log('\n═══════════════════════════════════════');
             console.log('✅ 全部處理完成！');
             console.log('═══════════════════════════════════════\n\n');
+
+            // 儲存到 localStorage
+            saveToLocalStorage();
         }
 
         function createResultCard(file, number, cardId) {
@@ -516,9 +637,14 @@
             card.className = 'result-card';
             card.id = cardId;
 
+            const defaultTitle = `標籤 #${number} - ${file.name}`;
+
             card.innerHTML = `
                 <div class="result-card-header">
-                    <div class="result-card-title">📋 標籤 #${number} - ${file.name}</div>
+                    <div class="result-card-title">
+                        <span class="title-display">📋 ${defaultTitle}</span>
+                        <input type="text" class="title-input" value="${defaultTitle}">
+                    </div>
                     <div class="result-card-status status-processing">⏳ 處理中</div>
                 </div>
                 <div class="result-preview">
@@ -672,6 +798,9 @@
             const card = document.getElementById(cardId);
             if (!card) return;
 
+            // 將卡片設為編輯模式（控制標題）
+            card.classList.add('editing');
+
             // 將所有 result-item 設為編輯模式
             card.querySelectorAll('.result-item').forEach(item => {
                 item.classList.add('editing');
@@ -688,6 +817,16 @@
         function saveCard(cardId) {
             const card = document.getElementById(cardId);
             if (!card) return;
+
+            // 更新標題
+            const titleInput = card.querySelector('.title-input');
+            const titleDisplay = card.querySelector('.title-display');
+            if (titleInput && titleDisplay) {
+                const newTitle = titleInput.value.trim();
+                if (newTitle) {
+                    titleDisplay.textContent = '📋 ' + newTitle;
+                }
+            }
 
             const fields = ['trackingNumber', 'recipientName', 'phone', 'address', 'quantity', 'size', 'paymentMethod', 'assignDate'];
 
@@ -710,12 +849,24 @@
 
             // 退出編輯模式
             exitEditMode(card);
+
+            // 儲存到 localStorage
+            saveToLocalStorage();
         }
 
         // 取消編輯
         function cancelEdit(cardId) {
             const card = document.getElementById(cardId);
             if (!card) return;
+
+            // 恢復標題
+            const titleInput = card.querySelector('.title-input');
+            const titleDisplay = card.querySelector('.title-display');
+            if (titleInput && titleDisplay) {
+                // 從顯示文字中移除 📋 emoji 後再設回輸入框
+                const currentTitle = titleDisplay.textContent.replace('📋 ', '');
+                titleInput.value = currentTitle;
+            }
 
             const fields = ['trackingNumber', 'recipientName', 'phone', 'address', 'quantity', 'size', 'paymentMethod', 'assignDate'];
 
@@ -735,7 +886,10 @@
 
         // 退出編輯模式的共用函數
         function exitEditMode(card) {
-            // 移除編輯模式
+            // 移除卡片的編輯模式（控制標題）
+            card.classList.remove('editing');
+
+            // 移除所有 result-item 的編輯模式
             card.querySelectorAll('.result-item').forEach(item => {
                 item.classList.remove('editing');
             });
@@ -757,8 +911,10 @@
                     // 如果沒有卡片了，隱藏結果容器
                     if (resultsContainer.children.length === 0) {
                         resultsContainer.style.display = 'none';
-                        btnReset.style.display = 'none';
                     }
+
+                    // 儲存到 localStorage
+                    saveToLocalStorage();
                 }
             }
         }
