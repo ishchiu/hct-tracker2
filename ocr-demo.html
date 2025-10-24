@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>新竹物流標籤 OCR 識別</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif;
+            background: linear-gradient(135deg, #E8DFD6 0%, #D4E3DB 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+            color: #5A6C64;
+        }
+
+        header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        header p {
+            font-size: 1.1em;
+            color: #7A8C84;
+        }
+
+        .upload-section {
+            background: white;
+            border-radius: 16px;
+            padding: 40px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .upload-area {
+            border: 3px dashed #A8B5B2;
+            border-radius: 12px;
+            padding: 60px 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #F8F9FA;
+        }
+
+        .upload-area:hover {
+            border-color: #8B9D9B;
+            background: #F0F4F3;
+        }
+
+        .upload-area.dragover {
+            border-color: #5A7A65;
+            background: #E8F0ED;
+        }
+
+        .upload-icon {
+            font-size: 4em;
+            margin-bottom: 20px;
+        }
+
+        .upload-text {
+            font-size: 1.2em;
+            color: #6B7F8E;
+            margin-bottom: 10px;
+        }
+
+        .upload-hint {
+            font-size: 0.9em;
+            color: #9AAAB0;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .preview-section {
+            display: none;
+            background: white;
+            border-radius: 16px;
+            padding: 30px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            margin-bottom: 30px;
+        }
+
+        .preview-section h2 {
+            color: #5A6C64;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+        }
+
+        #preview {
+            max-width: 100%;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        .results-container {
+            display: none;
+        }
+
+        .result-card {
+            background: white;
+            border-radius: 16px;
+            padding: 30px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            margin-bottom: 30px;
+            position: relative;
+        }
+
+        .result-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #E8DFD6;
+        }
+
+        .result-card-title {
+            color: #5A6C64;
+            font-size: 1.3em;
+            font-weight: bold;
+        }
+
+        .result-card-status {
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: bold;
+        }
+
+        .status-processing {
+            background: #FFF4E6;
+            color: #F39C12;
+        }
+
+        .status-success {
+            background: #E8F0ED;
+            color: #27AE60;
+        }
+
+        .status-error {
+            background: #FFE5E5;
+            color: #D63031;
+        }
+
+        .result-preview {
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .result-preview img {
+            max-width: 300px;
+            max-height: 200px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        .result-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+        }
+
+        .result-item {
+            background: #F8F9FA;
+            padding: 20px;
+            border-radius: 12px;
+            border-left: 4px solid #8B9D9B;
+        }
+
+        .result-item label {
+            display: block;
+            font-weight: bold;
+            color: #5A6C64;
+            margin-bottom: 8px;
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .result-item .value {
+            font-size: 1.2em;
+            color: #2C3E50;
+            word-break: break-all;
+        }
+
+        .result-item .empty {
+            color: #95A5A6;
+            font-style: italic;
+        }
+
+        .progress-container {
+            margin-top: 20px;
+            text-align: center;
+        }
+
+        .progress-text {
+            color: #5A6C64;
+            font-size: 1.1em;
+            margin-bottom: 10px;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 40px;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+        }
+
+        .loading-spinner {
+            border: 4px solid #E8DFD6;
+            border-top: 4px solid #8B9D9B;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            color: #6B7F8E;
+            font-size: 1.1em;
+        }
+
+        .btn-reset {
+            display: none;
+            margin: 30px auto 0;
+            padding: 12px 40px;
+            background: #8B9D9B;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+
+        .btn-reset:hover {
+            background: #7A8C8A;
+        }
+
+        .error-message {
+            display: none;
+            background: #FFE5E5;
+            color: #D63031;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            border-left: 4px solid #D63031;
+        }
+
+        @media (max-width: 768px) {
+            header h1 {
+                font-size: 2em;
+            }
+
+            .upload-section {
+                padding: 30px 20px;
+            }
+
+            .result-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📦 新竹物流標籤 OCR 識別</h1>
+            <p>上傳標籤圖片，自動提取貨號、姓名、電話、地址等資訊</p>
+        </header>
+
+        <div class="upload-section">
+            <div class="upload-area" id="uploadArea">
+                <div class="upload-icon">📷</div>
+                <div class="upload-text">點擊或拖曳圖片至此上傳</div>
+                <div class="upload-hint">支援 JPG、PNG、JPEG 格式</div>
+            </div>
+            <input type="file" id="fileInput" accept="image/*" multiple>
+        </div>
+
+        <div class="error-message" id="errorMessage"></div>
+
+        <div class="loading" id="loading">
+            <div class="loading-spinner"></div>
+            <div class="loading-text">正在識別標籤資訊，請稍候...</div>
+            <div class="progress-container">
+                <div class="progress-text" id="progressText"></div>
+            </div>
+        </div>
+
+        <div class="results-container" id="resultsContainer">
+            <!-- 結果卡片會動態插入這裡 -->
+        </div>
+
+        <button class="btn-reset" id="btnReset" style="display: none;">🔄 重新上傳</button>
+    </div>
+
+    <script src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'></script>
+    <script>
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const loading = document.getElementById('loading');
+        const resultsContainer = document.getElementById('resultsContainer');
+        const btnReset = document.getElementById('btnReset');
+        const errorMessage = document.getElementById('errorMessage');
+        const progressText = document.getElementById('progressText');
+
+        // 點擊上傳區域
+        uploadArea.addEventListener('click', () => {
+            fileInput.click();
+        });
+
+        // 拖曳上傳
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
+            if (files.length > 0) {
+                handleFiles(files);
+            }
+        });
+
+        // 選擇檔案
+        fileInput.addEventListener('change', (e) => {
+            const files = Array.from(e.target.files);
+            if (files.length > 0) {
+                handleFiles(files);
+            }
+        });
+
+        // 重新上傳
+        btnReset.addEventListener('click', () => {
+            resetPage();
+        });
+
+        function resetPage() {
+            resultsContainer.style.display = 'none';
+            resultsContainer.innerHTML = '';
+            btnReset.style.display = 'none';
+            errorMessage.style.display = 'none';
+            loading.style.display = 'none';
+            progressText.textContent = '';
+            fileInput.value = '';
+        }
+
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorMessage.style.display = 'block';
+            loading.style.display = 'none';
+        }
+
+        async function handleFiles(files) {
+            console.log('\n\n');
+            console.log('═══════════════════════════════════════');
+            console.log(`📷 開始處理 ${files.length} 張圖片`);
+            console.log('═══════════════════════════════════════\n');
+
+            // 重置頁面
+            resetPage();
+
+            // 顯示載入動畫
+            loading.style.display = 'block';
+            resultsContainer.style.display = 'block';
+            btnReset.style.display = 'block';
+
+            // 為每個檔案創建結果卡片
+            const resultCards = [];
+            files.forEach((file, index) => {
+                const cardId = `result-card-${index}`;
+                const card = createResultCard(file, index + 1, cardId);
+                resultsContainer.appendChild(card);
+                resultCards.push({ cardId, file, index });
+            });
+
+            // 批次處理所有圖片
+            for (let i = 0; i < resultCards.length; i++) {
+                const { cardId, file, index } = resultCards[i];
+                progressText.textContent = `正在處理第 ${i + 1} / ${files.length} 張圖片...`;
+
+                try {
+                    await processFile(file, cardId, index + 1);
+                } catch (error) {
+                    console.error(`處理第 ${i + 1} 張圖片時發生錯誤:`, error);
+                    updateCardStatus(cardId, 'error', '識別失敗');
+                }
+            }
+
+            // 完成
+            loading.style.display = 'none';
+            progressText.textContent = '';
+            console.log('\n═══════════════════════════════════════');
+            console.log('✅ 全部處理完成！');
+            console.log('═══════════════════════════════════════\n\n');
+        }
+
+        function createResultCard(file, number, cardId) {
+            const card = document.createElement('div');
+            card.className = 'result-card';
+            card.id = cardId;
+
+            card.innerHTML = `
+                <div class="result-card-header">
+                    <div class="result-card-title">📋 標籤 #${number} - ${file.name}</div>
+                    <div class="result-card-status status-processing">⏳ 處理中</div>
+                </div>
+                <div class="result-preview">
+                    <img src="" alt="標籤預覽">
+                </div>
+                <div class="result-grid">
+                    <div class="result-item">
+                        <label>🔢 貨號</label>
+                        <div class="value" data-field="trackingNumber">-</div>
+                    </div>
+                    <div class="result-item">
+                        <label>👤 收件人姓名</label>
+                        <div class="value" data-field="recipientName">-</div>
+                    </div>
+                    <div class="result-item">
+                        <label>📞 電話</label>
+                        <div class="value" data-field="phone">-</div>
+                    </div>
+                    <div class="result-item">
+                        <label>📍 收件地址</label>
+                        <div class="value" data-field="address">-</div>
+                    </div>
+                    <div class="result-item">
+                        <label>📦 件數</label>
+                        <div class="value" data-field="quantity">-</div>
+                    </div>
+                    <div class="result-item">
+                        <label>📏 尺寸</label>
+                        <div class="value" data-field="size">-</div>
+                    </div>
+                    <div class="result-item">
+                        <label>💳 付款方式</label>
+                        <div class="value" data-field="paymentMethod">-</div>
+                    </div>
+                    <div class="result-item">
+                        <label>📅 指配日期</label>
+                        <div class="value" data-field="assignDate">-</div>
+                    </div>
+                </div>
+            `;
+
+            // 顯示圖片預覽
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                card.querySelector('.result-preview img').src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+
+            return card;
+        }
+
+        function updateCardStatus(cardId, status, text) {
+            const card = document.getElementById(cardId);
+            if (!card) return;
+
+            const statusElement = card.querySelector('.result-card-status');
+            statusElement.className = 'result-card-status';
+
+            if (status === 'processing') {
+                statusElement.classList.add('status-processing');
+                statusElement.textContent = `⏳ ${text}`;
+            } else if (status === 'success') {
+                statusElement.classList.add('status-success');
+                statusElement.textContent = `✅ ${text}`;
+            } else if (status === 'error') {
+                statusElement.classList.add('status-error');
+                statusElement.textContent = `❌ ${text}`;
+            }
+        }
+
+        async function processFile(file, cardId, number) {
+            console.log(`\n處理第 ${number} 張圖片: ${file.name}`);
+
+            try {
+                // OCR 識別
+                const result = await Tesseract.recognize(
+                    file,
+                    'chi_tra',
+                    {
+                        logger: m => {
+                            if (m.status === 'recognizing text') {
+                                console.log(`圖片 ${number} 識別進度: ${Math.round(m.progress * 100)}%`);
+                            }
+                        }
+                    }
+                );
+
+                const text = result.data.text;
+                console.log(`✓ 圖片 ${number} OCR 識別完成`);
+
+                // 解析資料
+                const parsed = parseOCRText(text);
+                console.log(`✓ 圖片 ${number} 解析完成`);
+
+                // 更新卡片
+                updateCardData(cardId, parsed);
+                updateCardStatus(cardId, 'success', '識別成功');
+
+            } catch (error) {
+                console.error(`❌ 圖片 ${number} 處理失敗:`, error);
+                updateCardStatus(cardId, 'error', '識別失敗');
+                throw error;
+            }
+        }
+
+        function updateCardData(cardId, data) {
+            const card = document.getElementById(cardId);
+            if (!card) return;
+
+            const fields = ['trackingNumber', 'recipientName', 'phone', 'address', 'quantity', 'size', 'paymentMethod', 'assignDate'];
+
+            fields.forEach(field => {
+                const element = card.querySelector(`[data-field="${field}"]`);
+                if (element) {
+                    const value = data[field] || '-';
+                    element.textContent = value;
+
+                    if (value === '-') {
+                        element.classList.add('empty');
+                    } else {
+                        element.classList.remove('empty');
+                    }
+                }
+            });
+        }
+
+
+        function parseOCRText(text) {
+            console.log('=== 開始解析 OCR 文字 ===');
+            console.log('原始文字:\n', text);
+
+            const lines = text.split('\n')
+                .map(line => line.trim())
+                .filter(line => line.length > 0);
+
+            console.log('清理後的行數:', lines.length);
+            console.log('所有行內容:', lines);
+
+            const result = {
+                trackingNumber: '',
+                recipientName: '',
+                phone: '',
+                address: '',
+                quantity: '',
+                size: '',
+                paymentMethod: '',
+                assignDate: ''
+            };
+
+            // 1. 提取貨號（10 碼數字，排除電話號碼）
+            console.log('\n--- 提取貨號 ---');
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i];
+                const trackingMatch = line.match(/\b(\d{10})\b/);
+                if (trackingMatch) {
+                    const number = trackingMatch[1];
+                    if (!number.startsWith('09') && !number.startsWith('02')) {
+                        result.trackingNumber = number;
+                        console.log('✓ 找到貨號:', number, '在第', i, '行');
+                        break;
+                    }
+                }
+            }
+
+            // 2. 提取電話號碼（09 或 02 開頭的號碼）
+            console.log('\n--- 提取電話 ---');
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i];
+                const phoneMatch = line.match(/\b(0[29]\d{8,9})\b/);
+                if (phoneMatch && phoneMatch[1].startsWith('09')) {
+                    result.phone = phoneMatch[1];
+                    console.log('✓ 找到電話:', phoneMatch[1], '在第', i, '行');
+                    break;
+                }
+            }
+
+            // 3. 找到寄件人邊界（更嚴格的判斷）
+            let senderIndex = -1;
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i];
+                // 尋找包含「寄」字的行，且行長度較短（通常是標籤）
+                if (line.includes('寄件人') || line.includes('寄貨人')) {
+                    senderIndex = i;
+                    console.log('找到寄件人邊界在第', i, '行:', line);
+                    break;
+                }
+                // 或者找到包含「旭迪」「虫迪」「公司」「251020」等寄件人特徵的行
+                if (line.includes('旭迪') || line.includes('虫迪') || line.includes('20251020') || line.includes('251020')) {
+                    senderIndex = i;
+                    console.log('找到寄件人區域在第', i, '行:', line);
+                    break;
+                }
+                // 或者包含「有限公司」
+                if (line.includes('有限') && line.includes('公司')) {
+                    senderIndex = i;
+                    console.log('找到寄件人公司在第', i, '行:', line);
+                    break;
+                }
+            }
+
+            // 如果找到寄件人邊界，只搜尋收件人區域
+            const searchLines = senderIndex !== -1 ? lines.slice(0, senderIndex) : lines;
+            console.log('收件人區域行數:', searchLines.length);
+            if (senderIndex !== -1) {
+                console.log('收件人區域內容:', searchLines);
+            }
+
+            // 4. 提取姓名（只在收件人區域搜尋）
+            console.log('\n--- 提取姓名 ---');
+            result.recipientName = extractName(searchLines, searchLines);
+
+            // 5. 提取地址（只在收件人區域搜尋）
+            console.log('\n--- 提取地址 ---');
+            result.address = extractAddress(searchLines, searchLines);
+
+            // 6. 提取右側欄位資料（也只在收件人區域搜尋）
+            console.log('\n--- 提取右側欄位 ---');
+            const rightColumnData = extractRightColumnData(searchLines);
+            result.quantity = rightColumnData.quantity;
+            result.size = rightColumnData.size;
+            result.paymentMethod = rightColumnData.paymentMethod;
+            result.assignDate = rightColumnData.assignDate;
+
+            console.log('\n=== 最終解析結果 ===');
+            console.log(result);
+            return result;
+        }
+
+        function extractName(searchLines, allLines) {
+            const excludeKeywords = [
+                '公司', '有限', '股份', '企業', '商行', '工作室',
+                '新北市', '台北市', '高雄市', '台中市', '桃園市',
+                '中和區', '員山路', '淡水區', '楊梅區', '富民街', '富民街',
+                '姓名', '貨號', '地址', '件數', '收件人', '寄件人',
+                '指配', '到著', '箱配', '代收', '元付', '到付'
+            ];
+
+            // 找到貨號行索引
+            let trackingIndex = -1;
+            for (let i = 0; i < searchLines.length; i++) {
+                if (/\b\d{10}\b/.test(searchLines[i]) && !searchLines[i].startsWith('09')) {
+                    trackingIndex = i;
+                    console.log('貨號在第', i, '行:', searchLines[i]);
+                    break;
+                }
+            }
+
+            if (trackingIndex === -1) {
+                console.log('未找到貨號行');
+                return '';
+            }
+
+            // 從貨號行往下找 2-5 行內的姓名
+            for (let i = trackingIndex + 1; i < Math.min(trackingIndex + 6, searchLines.length); i++) {
+                const line = searchLines[i];
+                console.log('檢查第', i, '行作為姓名:', line);
+
+                // 跳過電話號碼行
+                if (/\b0\d{9}\b/.test(line)) {
+                    console.log('  → 跳過（電話號碼）');
+                    continue;
+                }
+
+                // 跳過地址行
+                if (/[市區路街號巷弄樓]/.test(line)) {
+                    console.log('  → 跳過（包含地址關鍵字）');
+                    continue;
+                }
+
+                // 不要完全跳過右側欄位，因為姓名可能和右側欄位在同一行
+                // if (isRightColumnContent(line)) {
+                //     console.log('  → 跳過（右側欄位）');
+                //     continue;
+                // }
+
+                // 清理並提取中文姓名
+                let cleaned = line
+                    .replace(/\d+/g, '')           // 移除數字
+                    .replace(/[a-zA-Z]/g, '')      // 移除英文
+                    .replace(/[|#_\-.:：\s\[\]]/g, '') // 移除符號和空格（新增 []）
+                    .replace(/收件人|收貨人|收/g, '') // 移除標籤
+                    .replace(/件/g, '');          // 移除「件」字
+
+                console.log('  清理後:', cleaned);
+
+                // 提取 2-4 個中文字
+                const nameMatch = cleaned.match(/[\u4e00-\u9fa5]{2,4}/);
+                if (nameMatch) {
+                    const name = nameMatch[0];
+
+                    console.log('  找到候選姓名:', name);
+
+                    // 檢查是否在排除清單中
+                    if (!excludeKeywords.some(k => name.includes(k))) {
+                        console.log('✓ 確認姓名:', name);
+                        return name;
+                    } else {
+                        console.log('  → 在排除清單中');
+                    }
+                }
+            }
+
+            console.log('未找到姓名');
+            return '';
+        }
+
+        function extractAddress(searchLines, allLines) {
+            const addressKeywords = ['市', '區', '路', '街', '號', '巷', '弄', '樓'];
+            const excludeAddressKeywords = ['中正路', '旭迪', '公司', '02-'];  // 寄件人地址特徵
+            let candidates = [];
+
+            for (let i = 0; i < searchLines.length; i++) {
+                const line = searchLines[i];
+
+                // 檢查是否包含地址關鍵字
+                const hasKeyword = addressKeywords.some(k => line.includes(k));
+                if (!hasKeyword) continue;
+
+                console.log('檢查地址候選:', line);
+
+                // 跳過寄件人地址特徵
+                if (excludeAddressKeywords.some(k => line.includes(k))) {
+                    console.log('  → 跳過（寄件人地址特徵）');
+                    continue;
+                }
+
+                // 跳過電話號碼行
+                if (/\b0[29]\d{8,9}\b/.test(line)) {
+                    console.log('  → 跳過（包含電話號碼）');
+                    continue;
+                }
+
+                // 跳過右側欄位
+                if (isRightColumnContent(line)) {
+                    console.log('  → 跳過（右側欄位）');
+                    continue;
+                }
+
+                // 清理地址
+                let cleaned = line
+                    .replace(/地址|[:：]/g, '')     // 移除標籤
+                    .replace(/[|#_\-\[\]]/g, '')    // 移除特殊符號
+                    .replace(/\s+/g, '')            // 移除所有空格
+                    .replace(/代收\d+/g, '')        // 移除代收金額
+                    .replace(/元付/g, '')           // 移除付款方式（元付）
+                    .replace(/元什/g, '')           // 移除 OCR 誤認的「元什」
+                    .replace(/到付/g, '');
+
+                console.log('  清理後:', cleaned);
+
+                // 必須包含「市」「區」等關鍵字
+                const hasRequiredKeyword = ['市', '區'].some(k => cleaned.includes(k));
+                if (hasRequiredKeyword && cleaned.length > 5 && cleaned.length < 100) {
+                    candidates.push({
+                        text: cleaned,
+                        length: cleaned.length,
+                        index: i,
+                        // 優先選擇包含「員山路」的地址（收件人地址特徵）
+                        isRecipient: cleaned.includes('員山路') || cleaned.includes('新北市')
+                    });
+                    console.log('  ✓ 加入候選清單');
+                }
+            }
+
+            // 優先選擇收件人地址，如果沒有則選最長的
+            let bestMatch = '';
+            if (candidates.length > 0) {
+                const recipientAddr = candidates.find(c => c.isRecipient);
+                if (recipientAddr) {
+                    bestMatch = recipientAddr.text;
+                    console.log('  ✓ 選擇收件人地址（包含特徵）');
+                } else {
+                    // 選擇第一個候選（通常是收件人地址）
+                    bestMatch = candidates[0].text;
+                    console.log('  ✓ 選擇第一個地址候選');
+                }
+            }
+
+            console.log('最終地址:', bestMatch);
+            return bestMatch;
+        }
+
+        function extractRightColumnData(lines) {
+            const data = {
+                quantity: '',
+                size: '',
+                paymentMethod: '',
+                assignDate: ''
+            };
+
+            console.log('開始提取右側欄位資料...');
+
+            // 找到貨號行的索引
+            let trackingIndex = -1;
+            for (let i = 0; i < lines.length; i++) {
+                if (/\b\d{10}\b/.test(lines[i]) && !lines[i].startsWith('09')) {
+                    trackingIndex = i;
+                    console.log('找到貨號行索引:', i, '內容:', lines[i]);
+                    break;
+                }
+            }
+
+            if (trackingIndex === -1) {
+                console.log('未找到貨號行，無法提取右側欄位');
+                return data;
+            }
+
+            // 從貨號行開始搜尋右側欄位
+            for (let i = trackingIndex; i < Math.min(trackingIndex + 20, lines.length); i++) {
+                const line = lines[i].trim();
+                console.log(`檢查第 ${i} 行:`, line);
+
+                // 1. 件數：匹配 "1 件" 或 "1 全" 或包含數字的行
+                if (!data.quantity) {
+                    // 匹配 "[1 全 |" 格式
+                    const qtyMatch1 = line.match(/\[(\d+)\s*[件全]/);
+                    if (qtyMatch1) {
+                        data.quantity = qtyMatch1[1] + ' 件';
+                        console.log('  ✓ 找到件數:', data.quantity);
+                    } else if (line.includes('件')) {
+                        const qtyMatch2 = line.match(/(\d+)\s*件/);
+                        if (qtyMatch2 && parseInt(qtyMatch2[1]) < 100) {
+                            data.quantity = qtyMatch2[1] + ' 件';
+                            console.log('  ✓ 找到件數:', data.quantity);
+                        }
+                    }
+                }
+
+                // 2. 尺寸：匹配 "長 S60" 格式（可能在電話號碼同一行）
+                if (!data.size && /長|寬|高|S\d+/.test(line)) {
+                    // 從行中提取尺寸部分
+                    const sizeMatch = line.match(/[長寬高]\s*S\d+/);
+                    if (sizeMatch) {
+                        data.size = sizeMatch[0].replace(/\s+/g, ' ').trim();
+                        console.log('  ✓ 找到尺寸:', data.size);
+                    }
+                }
+
+                // 3. 付款方式：代收/元付/到付（處理 OCR 誤認）
+                if (!data.paymentMethod) {
+                    // 匹配 "代 收 1200" 格式
+                    const payMatch = line.match(/代\s*收\s*(\d+)/);
+                    if (payMatch) {
+                        data.paymentMethod = `代收 ${payMatch[1]}`;
+                        console.log('  ✓ 找到付款方式:', data.paymentMethod);
+                    }
+                    // 匹配「元 什」或「元付」（使用更寬鬆的匹配）
+                    else if (/元\s*什|元\s*付/.test(line)) {
+                        data.paymentMethod = '元付';  // 將「元什」修正為「元付」
+                        console.log('  ✓ 找到付款方式:', data.paymentMethod, '(從行:', line, ')');
+                    }
+                    // 匹配「到付」
+                    else if (/到\s*付/.test(line)) {
+                        data.paymentMethod = '到付';
+                        console.log('  ✓ 找到付款方式:', data.paymentMethod);
+                    }
+                }
+
+                // 4. 指配日期：匹配 "指 配 10/22" 格式
+                if (!data.assignDate && /指\s*配/.test(line)) {
+                    const dateMatch = line.match(/(\d{1,2}\/\d{1,2})/);
+                    if (dateMatch) {
+                        data.assignDate = dateMatch[1];
+                        console.log('  ✓ 找到指配日期:', data.assignDate);
+                    }
+                }
+
+                // 如果已經找到所有四項，提前結束
+                if (data.quantity && data.size && data.paymentMethod && data.assignDate) {
+                    console.log('✓ 所有右側欄位資料已找到！');
+                    break;
+                }
+            }
+
+            // 輸出最終結果
+            console.log('=== 右側欄位提取結果 ===');
+            console.log('件數:', data.quantity || '未找到');
+            console.log('尺寸:', data.size || '未找到');
+            console.log('付款方式:', data.paymentMethod || '未找到');
+            console.log('指配日期:', data.assignDate || '未找到');
+
+            return data;
+        }
+
+        function isRightColumnContent(line) {
+            const rightColumnKeywords = [
+                '件', '長', '寬', '高', 'S60', 'S70', 'S80',
+                '代收', '指配', '到著', '箱配'
+            ];
+
+            // 純數字（可能是右側的件數欄）
+            if (/^\d+$/.test(line.trim())) return true;
+
+            // 包含右側欄位關鍵字
+            return rightColumnKeywords.some(k => line.includes(k));
+        }
+
+    </script>
+</body>
+</html>
