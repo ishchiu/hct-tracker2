@@ -119,6 +119,11 @@
             box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
             margin-bottom: 30px;
             position: relative;
+            transition: background-color 0.3s ease;
+        }
+
+        .result-card.delivered {
+            background: #ededed;
         }
 
         .result-card-header {
@@ -234,16 +239,19 @@
             font-style: italic;
         }
 
-        .result-item input {
+        .result-item input,
+        .result-item select {
             width: 100%;
             padding: 8px;
             border: 1px solid #D4E3DB;
             border-radius: 6px;
             font-size: 1.1em;
             font-family: inherit;
+            background-color: white;
         }
 
-        .result-item input:focus {
+        .result-item input:focus,
+        .result-item select:focus {
             outline: none;
             border-color: #8B9D9B;
         }
@@ -252,11 +260,13 @@
             display: none;
         }
 
-        .result-item.editing input {
+        .result-item.editing input,
+        .result-item.editing select {
             display: block;
         }
 
-        .result-item:not(.editing) input {
+        .result-item:not(.editing) input,
+        .result-item:not(.editing) select {
             display: none;
         }
 
@@ -572,7 +582,13 @@
                     <div class="result-item">
                         <label>📋 貨態</label>
                         <div class="value" data-field="status">${cardData.data.status || '-'}</div>
-                        <input type="text" data-field="status" value="${cardData.data.status || '-'}">
+                        <select data-field="status">
+                            <option value="-" ${(cardData.data.status === '-' || !cardData.data.status) ? 'selected' : ''}>請選擇</option>
+                            <option value="已集貨" ${cardData.data.status === '已集貨' ? 'selected' : ''}>已集貨</option>
+                            <option value="轉運中" ${cardData.data.status === '轉運中' ? 'selected' : ''}>轉運中</option>
+                            <option value="配送中" ${cardData.data.status === '配送中' ? 'selected' : ''}>配送中</option>
+                            <option value="順利送達" ${cardData.data.status === '順利送達' ? 'selected' : ''}>順利送達</option>
+                        </select>
                     </div>
                 </div>
                 <div class="card-actions">
@@ -585,6 +601,11 @@
             `;
 
             resultsContainer.appendChild(card);
+
+            // 檢查並更新卡片樣式
+            if (cardData.data.status === '順利送達') {
+                card.classList.add('delivered');
+            }
         }
 
         function showError(message) {
@@ -709,7 +730,13 @@
                     <div class="result-item">
                         <label>📋 貨態</label>
                         <div class="value" data-field="status">-</div>
-                        <input type="text" data-field="status" value="-">
+                        <select data-field="status">
+                            <option value="-">請選擇</option>
+                            <option value="已集貨">已集貨</option>
+                            <option value="轉運中">轉運中</option>
+                            <option value="配送中">配送中</option>
+                            <option value="順利送達">順利送達</option>
+                        </select>
                     </div>
                 </div>
                 <div class="card-actions">
@@ -794,6 +821,7 @@
             fields.forEach(field => {
                 const valueElement = card.querySelector(`.value[data-field="${field}"]`);
                 const inputElement = card.querySelector(`input[data-field="${field}"]`);
+                const selectElement = card.querySelector(`select[data-field="${field}"]`);
 
                 const value = data[field] || '-';
 
@@ -807,11 +835,15 @@
                     }
                 }
 
-                // 更新輸入框的值
-                if (inputElement) {
-                    inputElement.value = value;
+                // 更新輸入框或下拉選單的值
+                const element = inputElement || selectElement;
+                if (element) {
+                    element.value = value;
                 }
             });
+
+            // 更新卡片樣式
+            updateCardStyle(card);
         }
 
         // 編輯卡片
@@ -853,11 +885,15 @@
 
             // 將輸入框的值更新到顯示區域
             fields.forEach(field => {
+                // 嘗試找 input 或 select 元素
                 const inputElement = card.querySelector(`input[data-field="${field}"]`);
+                const selectElement = card.querySelector(`select[data-field="${field}"]`);
                 const valueElement = card.querySelector(`.value[data-field="${field}"]`);
 
-                if (inputElement && valueElement) {
-                    const newValue = inputElement.value.trim() || '-';
+                const element = inputElement || selectElement;
+
+                if (element && valueElement) {
+                    const newValue = element.value.trim() || '-';
                     valueElement.textContent = newValue;
 
                     if (newValue === '-') {
@@ -868,11 +904,27 @@
                 }
             });
 
+            // 檢查貨態並更新卡片樣式
+            updateCardStyle(card);
+
             // 退出編輯模式
             exitEditMode(card);
 
             // 儲存到 localStorage
             saveToLocalStorage();
+        }
+
+        // 更新卡片樣式（根據貨態）
+        function updateCardStyle(card) {
+            const statusElement = card.querySelector('.value[data-field="status"]');
+            if (statusElement) {
+                const status = statusElement.textContent.trim();
+                if (status === '順利送達') {
+                    card.classList.add('delivered');
+                } else {
+                    card.classList.remove('delivered');
+                }
+            }
         }
 
         // 取消編輯
@@ -894,10 +946,13 @@
             // 恢復輸入框的值為顯示區域的值
             fields.forEach(field => {
                 const inputElement = card.querySelector(`input[data-field="${field}"]`);
+                const selectElement = card.querySelector(`select[data-field="${field}"]`);
                 const valueElement = card.querySelector(`.value[data-field="${field}"]`);
 
-                if (inputElement && valueElement) {
-                    inputElement.value = valueElement.textContent;
+                const element = inputElement || selectElement;
+
+                if (element && valueElement) {
+                    element.value = valueElement.textContent;
                 }
             });
 
