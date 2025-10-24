@@ -469,7 +469,7 @@
                 };
 
                 // 收集所有欄位資料
-                const fields = ['trackingNumber', 'recipientName', 'phone', 'address', 'quantity', 'size', 'paymentMethod', 'assignDate'];
+                const fields = ['trackingNumber', 'recipientName', 'phone', 'address', 'quantity', 'size', 'paymentMethod', 'assignDate', 'status'];
                 fields.forEach(field => {
                     const valueElement = card.querySelector(`.value[data-field="${field}"]`);
                     if (valueElement) {
@@ -559,6 +559,11 @@
                         <label>📅 指配日期</label>
                         <div class="value" data-field="assignDate">${cardData.data.assignDate || '-'}</div>
                         <input type="text" data-field="assignDate" value="${cardData.data.assignDate || '-'}">
+                    </div>
+                    <div class="result-item">
+                        <label>📋 貨態</label>
+                        <div class="value" data-field="status">${cardData.data.status || '-'}</div>
+                        <input type="text" data-field="status" value="${cardData.data.status || '-'}">
                     </div>
                 </div>
                 <div class="card-actions">
@@ -691,6 +696,11 @@
                         <div class="value" data-field="assignDate">-</div>
                         <input type="text" data-field="assignDate" value="-">
                     </div>
+                    <div class="result-item">
+                        <label>📋 貨態</label>
+                        <div class="value" data-field="status">-</div>
+                        <input type="text" data-field="status" value="-">
+                    </div>
                 </div>
                 <div class="card-actions">
                     <button class="btn-edit" onclick="editCard('${cardId}')">✏️ 編輯</button>
@@ -768,7 +778,7 @@
             const card = document.getElementById(cardId);
             if (!card) return;
 
-            const fields = ['trackingNumber', 'recipientName', 'phone', 'address', 'quantity', 'size', 'paymentMethod', 'assignDate'];
+            const fields = ['trackingNumber', 'recipientName', 'phone', 'address', 'quantity', 'size', 'paymentMethod', 'assignDate', 'status'];
 
             fields.forEach(field => {
                 const valueElement = card.querySelector(`.value[data-field="${field}"]`);
@@ -828,7 +838,7 @@
                 }
             }
 
-            const fields = ['trackingNumber', 'recipientName', 'phone', 'address', 'quantity', 'size', 'paymentMethod', 'assignDate'];
+            const fields = ['trackingNumber', 'recipientName', 'phone', 'address', 'quantity', 'size', 'paymentMethod', 'assignDate', 'status'];
 
             // 將輸入框的值更新到顯示區域
             fields.forEach(field => {
@@ -868,7 +878,7 @@
                 titleInput.value = currentTitle;
             }
 
-            const fields = ['trackingNumber', 'recipientName', 'phone', 'address', 'quantity', 'size', 'paymentMethod', 'assignDate'];
+            const fields = ['trackingNumber', 'recipientName', 'phone', 'address', 'quantity', 'size', 'paymentMethod', 'assignDate', 'status'];
 
             // 恢復輸入框的值為顯示區域的值
             fields.forEach(field => {
