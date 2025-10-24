@@ -267,7 +267,7 @@
             justify-content: flex-end;
         }
 
-        .btn-edit, .btn-delete, .btn-save, .btn-cancel {
+        .btn-query, .btn-edit, .btn-delete, .btn-save, .btn-cancel {
             padding: 8px 20px;
             border: none;
             border-radius: 6px;
@@ -275,6 +275,15 @@
             cursor: pointer;
             transition: all 0.3s ease;
             font-weight: 500;
+        }
+
+        .btn-query {
+            background: #3498DB;
+            color: white;
+        }
+
+        .btn-query:hover {
+            background: #2980B9;
         }
 
         .btn-edit {
@@ -567,6 +576,7 @@
                     </div>
                 </div>
                 <div class="card-actions">
+                    <button class="btn-query" onclick="queryStatus('${cardData.id}')">🔍 貨態查詢</button>
                     <button class="btn-edit" onclick="editCard('${cardData.id}')">✏️ 編輯</button>
                     <button class="btn-delete" onclick="deleteCard('${cardData.id}')">🗑️ 刪除</button>
                     <button class="btn-save" onclick="saveCard('${cardData.id}')" style="display: none;">💾 儲存</button>
@@ -703,6 +713,7 @@
                     </div>
                 </div>
                 <div class="card-actions">
+                    <button class="btn-query" onclick="queryStatus('${cardId}')">🔍 貨態查詢</button>
                     <button class="btn-edit" onclick="editCard('${cardId}')">✏️ 編輯</button>
                     <button class="btn-delete" onclick="deleteCard('${cardId}')">🗑️ 刪除</button>
                     <button class="btn-save" onclick="saveCard('${cardId}')" style="display: none;">💾 儲存</button>
@@ -909,6 +920,33 @@
             card.querySelector('.btn-delete').style.display = 'inline-block';
             card.querySelector('.btn-save').style.display = 'none';
             card.querySelector('.btn-cancel').style.display = 'none';
+        }
+
+        // 貨態查詢
+        function queryStatus(cardId) {
+            const card = document.getElementById(cardId);
+            if (!card) return;
+
+            // 取得貨號
+            const trackingNumberElement = card.querySelector('.value[data-field="trackingNumber"]');
+            if (!trackingNumberElement) {
+                alert('無法找到貨號');
+                return;
+            }
+
+            const trackingNumber = trackingNumberElement.textContent.trim();
+
+            // 檢查貨號是否為空或無效
+            if (trackingNumber === '-' || trackingNumber === '' || trackingNumber.length === 0) {
+                alert('貨號為空，無法查詢');
+                return;
+            }
+
+            // 建立查詢網址
+            const queryUrl = `http://cagweb01.hct.com.tw/pls/hctweb/C_PIKAM020AS?pACT=C_POKAM31&pINVOICE_NO=${trackingNumber}`;
+
+            // 開啟新視窗
+            window.open(queryUrl, '_blank');
         }
 
         // 刪除卡片
